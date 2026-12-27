@@ -22,24 +22,53 @@
   }
 
   // ---------- maps ----------
-  // Street tiles come from OpenStreetMap; the site circle and the punches are drawn on top and stay readable
-  // even when the tiles cannot load (no signal).
+  // Leaflet draws the job-site circles and the punch pins. The dark street map under them comes from OpenFreeMap
+  // (free, no key) through MapLibre, loaded only when a map is on screen. With no signal the circles and pins still draw.
   const maps = [];
+  const GL_STYLE = 'https://tiles.openfreemap.org/styles/dark';
+  let glReady = null;
+  function loadGL() {
+    if (glReady) return glReady;
+    const add = (src) => new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = rej; document.head.appendChild(el); });
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'vendor/maplibre/maplibre-gl.css'; document.head.appendChild(css);
+    glReady = add('vendor/maplibre/maplibre-gl.js').then(() => add('vendor/maplibre/leaflet-maplibre-gl.js'));
+    return glReady;
+  }
   function drawMaps() {
     if (!window.L) return;
-    const css = getComputedStyle(document.documentElement), v = (n) => css.getPropertyValue(n).trim();
+    const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
     app.querySelectorAll('[data-map]').forEach((el) => {
-      const d = JSON.parse(el.dataset.map), touch = window.matchMedia('(pointer: coarse)').matches;
-      const map = L.map(el, { zoomControl: !touch, scrollWheelZoom: false, dragging: !touch, attributionControl: true });
-      let bounds = L.latLng(d.site.lat, d.site.lng).toBounds(d.site.r * 2);
-      d.pts.forEach((p) => { bounds = bounds.extend([p.lat, p.lng]); });
-      map.fitBounds(bounds.pad(0.15), { maxZoom: 18, animate: false });
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' }).addTo(map);
-      L.circle([d.site.lat, d.site.lng], { radius: d.site.r, color: v('--accent'), weight: 1.5, fillColor: v('--accent'), fillOpacity: 0.12, interactive: false }).addTo(map);
-      d.pts.slice().sort((a, b) => (a.off ? 1 : 0) - (b.off ? 1 : 0)).forEach((p) => {
-        L.circleMarker([p.lat, p.lng], { radius: p.me ? 8 : 6, color: '#fff', weight: 2, fillColor: v(p.off ? '--negative' : '--accent'), fillOpacity: 1 }).bindTooltip(p.label).addTo(map);
+      const d = JSON.parse(el.dataset.map), touch = window.matchMedia('(pointer: coarse)').matches, all = d.mode === 'all';
+      const map = L.map(el, { zoomControl: !touch, scrollWheelZoom: false, dragging: !touch, zoomSnap: 0.25 });
+      map.attributionControl.setPrefix(false).addAttribution('<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>');
+      const pins = all ? d.pts.filter((p) => p.off) : d.pts;
+      let bounds = null;
+      d.sites.forEach((s) => { const b = L.latLng(s.lat, s.lng).toBounds(s.r * 2.6); bounds = bounds ? bounds.extend(b) : b; });
+      pins.forEach((p) => { bounds = bounds.extend([p.lat, p.lng]); });
+      map.fitBounds(bounds.pad(all ? 0.3 : 0.12), { maxZoom: 18, animate: false });
+      // place each site label where it does not cover another label or another site's dot
+      const placed = [], dots = d.sites.map((s) => map.latLngToContainerPoint([s.lat, s.lng]));
+      const hit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+      d.sites.forEach((s, i) => {
+        L.circle([s.lat, s.lng], { radius: s.r, color: accent, weight: 1.5, fillColor: accent, fillOpacity: 0.14, interactive: false }).addTo(map);
+        if (!all) return;
+        const pt = dots[i], w = Math.max(s.name.length * 7.2, 96) + 22, h = 44;
+        const options = { above: { x0: pt.x - w / 2, y0: pt.y - h - 12 }, below: { x0: pt.x - w / 2, y0: pt.y + 12 }, right: { x0: pt.x + 14, y0: pt.y - h / 2 }, left: { x0: pt.x - w - 14, y0: pt.y - h / 2 } };
+        let side = 'above';
+        for (const k of ['above', 'below', 'right', 'left']) {
+          const r = Object.assign(options[k], { x1: options[k].x0 + w, y1: options[k].y0 + h });
+          const clash = placed.some((q) => hit(r, q)) || dots.some((q, j) => j !== i && hit(r, { x0: q.x - 8, y0: q.y - 8, x1: q.x + 8, y1: q.y + 8 }));
+          if (!clash) { side = k; break; }
+        }
+        placed.push(Object.assign(options[side], { x1: options[side].x0 + w, y1: options[side].y0 + h }));
+        L.marker([s.lat, s.lng], { keyboard: false, interactive: false, icon: L.divIcon({ className: 'site-chip-wrap', iconSize: [0, 0],
+          html: `<i class="site-dot"></i><span class="site-chip ${side}"><b>${esc(s.name)}</b><span>${s.on} on site${s.off ? ` · <em>${s.off} off site</em>` : ''}</span></span>` }) }).addTo(map);
+      });
+      pins.slice().sort((a, b) => (a.off ? 1 : 0) - (b.off ? 1 : 0)).forEach((p) => {
+        L.marker([p.lat, p.lng], { keyboard: false, icon: L.divIcon({ className: 'pin-wrap', iconSize: [30, 30], iconAnchor: [15, 15], html: `<span class="pin${p.off ? ' is-off' : ''}" style="--h:${Number(p.h)}">${esc(p.ini)}</span>` }) }).bindTooltip(p.label).addTo(map);
       });
       maps.push(map);
+      loadGL().then(() => { if (maps.includes(map) && L.maplibreGL) L.maplibreGL({ style: GL_STYLE }).addTo(map); }).catch(() => {});
     });
   }
 
@@ -107,7 +136,6 @@
     try { pos = await getFix(); } catch (err) { ui.punching = false; ui.geoError = geoMessage(err); render(); return; }
     ui.punching = false;
     const here = { lat: pos.coords.latitude, lng: pos.coords.longitude }, acc = Math.max(1, Math.round(pos.coords.accuracy || 1));
-    if (!state.anchor) state.anchor = { lat: here.lat, lng: here.lng, at: Date.now() };
     fn(here, acc);
     if (!T.save()) toast('Could not save on this device. Storage may be full or blocked.');
     render();
@@ -133,7 +161,11 @@
         else { const e = state.entries.find((x) => x.id === open.id); e.out = p; if (note) e.note = [e.note, note].filter(Boolean).join(' '); }
         toast(`Clocked out at ${fmtTime(t)}${o.dist != null ? ', ' + fmtDist(o.dist) + ' from ' + site.name : ''}`);
       } else {
-        const site = (ui.siteChoice && T.siteById(ui.siteChoice)) || T.nearestSite(here).site, o = T.offsetMetres(T.siteLatLng(site), here);
+        const near = T.nearestSite(here);
+        let site = (ui.siteChoice && T.siteById(ui.siteChoice)) || near.site;
+        // the sample sites are around Canyon Lake; someone trying the demo from far away gets a site of their own to punch at
+        if (!ui.siteChoice && near.dist > 40000) { site = { id: 'u' + t, name: 'Demo site near you', lat: here.lat + 0.0003, lng: here.lng + 0.0003 }; state.sitesAdded.push(site); }
+        const o = T.offsetMetres(T.siteLatLng(site), here);
         state.entries.push({ id: 'r' + t, empId: state.me, siteId: site.id, day: dayKey(t), in: { t, lat: here.lat, lng: here.lng, acc, dx: o.dx, dy: o.dy, dist: o.dist }, out: null, note });
         toast(`Clocked in at ${fmtTime(t)}, ${fmtDist(o.dist)} from ${site.name}`);
       }
@@ -233,7 +265,7 @@
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && ui.menu) { ui.menu = false; render(); } });
 
   // running time on the clock, without redrawing the screen
-  setInterval(() => { const now = Date.now(); document.querySelectorAll('[data-since]').forEach((el) => { el.textContent = T.fmtHM((now - Number(el.dataset.since)) / T.MIN); }); document.querySelectorAll('[data-clock]').forEach((el) => { el.textContent = fmtTime(now); }); }, 10000);
+  setInterval(() => { const now = Date.now(); document.querySelectorAll('[data-since]').forEach((el) => { el.textContent = T.fmtHM((now - Number(el.dataset.since)) / T.MIN); }); document.querySelectorAll('[data-clock]').forEach((el) => { el.textContent = fmtTime(now); }); document.querySelectorAll('[data-ring]').forEach((el) => { const C = 2 * Math.PI * 96; el.setAttribute('stroke-dashoffset', (C * (1 - Math.min(1, (now - Number(el.dataset.ring)) / 28800000))).toFixed(1)); }); }, 10000);
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   route();

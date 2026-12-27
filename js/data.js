@@ -5,7 +5,7 @@
 (() => {
   'use strict';
   const TC = (window.TC = {});
-  const KEY = 'jat-time-clock-v1';
+  const KEY = 'jat-time-clock-v2';
   const MIN = 60000;
 
   // ---------- sample company ----------
@@ -19,13 +19,13 @@
     ['e19', 'Will Okafor', 'Journeyman'], ['e20', 'Jamal Reed', 'Apprentice'],
   ].map(([id, name, role], i) => ({ id, name, role, crew: i % 4 }));
 
-  // dx/dy: metres east/north of the demo anchor (the first place this device clocks in from)
+  // Sample job sites around Canyon Lake, Texas. The job names are made up; the places are real localities.
   const SITES = [
-    { id: 's1', name: 'Elm Park panel upgrade', dx: 40, dy: -25 },
-    { id: 's2', name: 'Harbor View apartments', dx: 5200, dy: 3100 },
-    { id: 's3', name: 'Route 9 retail fit-out', dx: -7400, dy: 1800 },
-    { id: 's4', name: 'Lincoln School retrofit', dx: 2600, dy: -6900 },
-    { id: 's5', name: 'Shop', dx: -1500, dy: -900 },
+    { id: 's1', name: 'Startzville upgrade', lat: 29.8437, lng: -98.2712 },
+    { id: 's2', name: 'Sattler retail fit-out', lat: 29.846, lng: -98.179 },
+    { id: 's3', name: 'Fischer barn rewire', lat: 29.9756, lng: -98.2653 },
+    { id: 's4', name: 'Spring Branch build', lat: 29.89, lng: -98.4253 },
+    { id: 's5', name: 'Shop, New Braunfels', lat: 29.703, lng: -98.1245 },
   ];
 
   const NOTES = [
@@ -91,11 +91,7 @@
   const sites = () => SITES.concat(state.sitesAdded);
   const siteById = (id) => sites().find((s) => s.id === id) || null;
   const radiusM = (site) => ((site && site.radiusFt) || state.settings.radiusFt) / 3.28084;
-  function siteLatLng(site) {
-    if (!site) return null;
-    if (site.lat != null) return { lat: site.lat, lng: site.lng };
-    return state.anchor ? moveBy(state.anchor, site.dx, site.dy) : null;
-  }
+  const siteLatLng = (site) => (site && site.lat != null ? { lat: site.lat, lng: site.lng } : null);
   function nearestSite(pos) {
     let best = null;
     for (const s of sites()) { const ll = siteLatLng(s); if (!ll) continue; const o = offsetMetres(ll, pos); if (!best || o.dist < best.dist) best = { site: s, ...o }; }
