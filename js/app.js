@@ -21,6 +21,28 @@
     return list.filter((e) => e.empId === state.me && T.isOpen(e, now)).slice(-1)[0] || null;
   }
 
+  // ---------- maps ----------
+  // Street tiles come from OpenStreetMap; the site circle and the punches are drawn on top and stay readable
+  // even when the tiles cannot load (no signal).
+  const maps = [];
+  function drawMaps() {
+    if (!window.L) return;
+    const css = getComputedStyle(document.documentElement), v = (n) => css.getPropertyValue(n).trim();
+    app.querySelectorAll('[data-map]').forEach((el) => {
+      const d = JSON.parse(el.dataset.map), touch = window.matchMedia('(pointer: coarse)').matches;
+      const map = L.map(el, { zoomControl: !touch, scrollWheelZoom: false, dragging: !touch, attributionControl: true });
+      let bounds = L.latLng(d.site.lat, d.site.lng).toBounds(d.site.r * 2);
+      d.pts.forEach((p) => { bounds = bounds.extend([p.lat, p.lng]); });
+      map.fitBounds(bounds.pad(0.15), { maxZoom: 18, animate: false });
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' }).addTo(map);
+      L.circle([d.site.lat, d.site.lng], { radius: d.site.r, color: v('--accent'), weight: 1.5, fillColor: v('--accent'), fillOpacity: 0.12, interactive: false }).addTo(map);
+      d.pts.slice().sort((a, b) => (a.off ? 1 : 0) - (b.off ? 1 : 0)).forEach((p) => {
+        L.circleMarker([p.lat, p.lng], { radius: p.me ? 8 : 6, color: '#fff', weight: 2, fillColor: v(p.off ? '--negative' : '--accent'), fillOpacity: 1 }).bindTooltip(p.label).addTo(map);
+      });
+      maps.push(map);
+    });
+  }
+
   // ---------- render ----------
   function focusKey(el) {
     if (!el || el === document.body || !app.contains(el)) return null;
@@ -31,7 +53,9 @@
     const now = Date.now(), key = focusKey(document.activeElement);
     const pendingList = state.role === 'office' ? T.recentRequests(now).filter((q) => q.status === 'pending') : [];
     const ctx = { state, ui, now, pendingList, pending: pendingList.length, openEntry: state.role === 'crew' ? openEntry(now) : null };
+    maps.splice(0).forEach((m) => m.remove());
     app.innerHTML = V.shell(ctx, V[ui.route](ctx));
+    drawMaps();
     document.title = `${document.querySelector('h1') ? document.querySelector('h1').textContent + ' · ' : ''}JAT Time Clock`;
     if (opts && opts.top) { window.scrollTo(0, 0); const m = document.getElementById('main'); m.setAttribute('tabindex', '-1'); m.focus({ preventScroll: true }); }
     else if (key) { const el = app.querySelector(key); if (el) el.focus({ preventScroll: true }); }
@@ -209,7 +233,7 @@
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && ui.menu) { ui.menu = false; render(); } });
 
   // running time on the clock, without redrawing the screen
-  setInterval(() => { const now = Date.now(); document.querySelectorAll('[data-since]').forEach((el) => { el.textContent = T.fmtHM((now - Number(el.dataset.since)) / T.MIN); }); }, 20000);
+  setInterval(() => { const now = Date.now(); document.querySelectorAll('[data-since]').forEach((el) => { el.textContent = T.fmtHM((now - Number(el.dataset.since)) / T.MIN); }); document.querySelectorAll('[data-clock]').forEach((el) => { el.textContent = fmtTime(now); }); }, 10000);
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   route();

@@ -18,7 +18,7 @@ Open it on a phone to see the crew side, or on a computer to see the office side
 
 **Office (computer or phone)**
 
-- Today: who is on the clock, where each person punched relative to the job site, and which punches were off site.
+- Today: who is on the clock, a map of where each person punched around the job site, and which punches were off site.
 - Timesheets: weekly (hours per day, total, regular, overtime, flags) and daily (in, out, hours, location, notes), with CSV export for payroll.
 - One person's week: every punch with its distance from the site, GPS accuracy and a map link.
 - Requests: approve or deny time changes. Approving updates the timesheet and keeps the original time on record.
@@ -51,6 +51,7 @@ js/app.js               routing, location, dialogs, export
 sw.js                   offline cache
 manifest.webmanifest    install metadata
 fonts/                  DM Sans (SIL Open Font License, see fonts/OFL.txt)
+vendor/leaflet/         Leaflet map library (BSD 2-Clause, see vendor/leaflet/LICENSE)
 icons/                  app icons
 ```
 
@@ -59,6 +60,10 @@ No build step. Serve the folder over HTTPS (location only works on HTTPS or loca
 ```
 python3 -m http.server 8000
 ```
+
+## Maps
+
+Maps use Leaflet with street tiles from OpenStreetMap, which is fine for a demo. A product with paying customers needs a tile provider with a commercial plan (MapTiler, Stadia, Mapbox). When tiles cannot load, the site circle and punches still draw on a plain background.
 
 ## Notes on location and privacy
 

@@ -25,6 +25,9 @@
   const NAV_ICON = { 'my-requests': 'requests' };
 
   // ---------- shared pieces ----------
+  // each person keeps the same initials and pale tint everywhere; neighbours in the list are at least 60 degrees apart
+  const HUES = [205, 25, 150, 330, 85, 0, 180, 50, 300, 120];
+  const avatar = (p) => `<span class="av" style="--h:${HUES[T.PEOPLE.indexOf(p) % HUES.length]}" aria-hidden="true">${p.name.split(' ').map((w) => w[0]).join('').slice(0, 2)}</span>`;
   function locPill(p, site) {
     const s = T.punchStatus(p, site);
     if (!s) return '<span class="dash">–</span>';
@@ -60,6 +63,13 @@
       <rect x="${c - 2}" y="${c - 2}" width="4" height="4" fill="var(--text)"/>
       <text x="${c}" y="${(c - inner - 5).toFixed(1)}" text-anchor="middle">${fmtDist(R)}</text>
       <text x="${c}" y="${(c - mile - 5).toFixed(1)}" text-anchor="middle">1 mi</text>${dots}</svg>`;
+  }
+  // A real map when the job site has coordinates and the map library has loaded; the scale drawing otherwise.
+  function where(points, site) {
+    const s = T.siteLatLng(site);
+    if (!s || !window.L) return `<div class="plot-wrap">${plot(points, T.radiusM(site))}</div>`;
+    const data = { site: { lat: s.lat, lng: s.lng, r: T.radiusM(site), name: site.name }, pts: points.map((p) => Object.assign(T.moveBy(s, p.dx, p.dy), { off: !!p.off, me: !!p.me, label: p.label })) };
+    return `<div class="map" data-map="${esc(JSON.stringify(data))}" role="img" aria-label="Map of punches around ${esc(site.name)}"></div>`;
   }
   const plotLegend = (on, off) => `<p class="legend"><span><i class="dot"></i>On site ${on}</span><span><i class="dot neg"></i>Off site ${off}</span></p>`;
 
@@ -112,10 +122,10 @@
     const geo = ui.geoError ? `<div class="alert" role="alert"><strong>${esc(ui.geoError.title)}</strong><p>${esc(ui.geoError.body)}</p>
         <button class="btn" data-action="new-request" data-day="${today}">Send a note to the office instead</button></div>` : '';
     const status = open
-      ? `<p class="lbl">On the clock</p><p class="big num" data-since="${open.in.t}">${fmtHM((now - open.in.t) / T.MIN)}</p>
-         <p class="sub">Since ${fmtTime(open.in.t)}${site ? ` at ${esc(site.name)}` : ''}</p><p class="loc-line">${locPill(open.in, site)}</p>`
-      : `<p class="lbl">Clocked out</p><p class="big num">${fmtDec(weekTotal)} <span class="unit">h this week</span></p>
-         <p class="sub">${last && last.out ? `Last out ${fmtTime(last.out.t)} today` : 'No punches yet today'}</p>`;
+      ? `<div class="status is-on"><p class="state"><i class="dot live"></i>On the clock</p><p class="big num" data-since="${open.in.t}">${fmtHM((now - open.in.t) / T.MIN)}</p>
+         <p class="state-sub">Since ${fmtTime(open.in.t)}${site ? ` at ${esc(site.name)}` : ''}</p><p class="state-sub">${locPill(open.in, site)}</p></div>`
+      : `<div class="status"><p class="state">Clocked out</p><p class="big num" data-clock>${fmtTime(now)}</p>
+         <p class="state-sub"><span class="num">${fmtDec(weekTotal)}</span> paid hours this pay week${last && last.out ? ` · last out ${fmtTime(last.out.t)} today` : ''}</p></div>`;
     const siteField = open ? '' : `<label class="field"><span class="lbl">Job site</span><select data-change="site-choice">
         <option value="">Nearest to me</option>${T.sites().map((s) => `<option value="${s.id}" ${ui.siteChoice === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>`;
     let lastCard = '';
@@ -123,10 +133,10 @@
     if (shown) {
       const s = T.siteById(shown.siteId), p = shown.out || shown.in, st = T.punchStatus(p, s);
       lastCard = `<section class="card"><div class="card-head"><h2>Your last punch</h2><span class="muted num">${fmtTime(p.t)}</span></div>
-        ${st === 'none' ? '<p class="empty">This time was added by the office and has no location.</p>' : `<div class="plot-wrap">${plot([{ dx: p.dx, dy: p.dy, off: st === 'off', me: true, label: 'You, ' + fmtDist(p.dist) + ' from the site' }], T.radiusM(s))}</div>
+        ${st === 'none' ? '<p class="empty">This time was added by the office and has no location.</p>' : `${where([{ dx: p.dx, dy: p.dy, off: st === 'off', me: true, label: 'You, ' + fmtDist(p.dist) + ' from the site' }], s)}
         <dl class="kv"><div><dt>Job site</dt><dd>${esc(s ? s.name : '–')}</dd></div><div><dt>Distance from site</dt><dd class="num">${fmtDist(p.dist)}</dd></div><div><dt>GPS accuracy</dt><dd class="num">within ${fmtDist(p.acc)}</dd></div></dl>`}</section>`;
     }
-    return `<header class="title-row"><div><h1>Clock</h1><p class="sub">${esc(me.name)} · ${fmtDay(now, true)}</p></div></header>
+    return `<header class="title-row"><div><h1 class="with-av">${avatar(me)}Clock</h1><p class="sub">${esc(me.name)} · ${fmtDay(now, true)}</p></div></header>
       <div class="crew-grid">
         <section class="card clock-card" aria-live="polite">${status}${siteField}
           <label class="field"><span class="lbl">Note for the office (optional)</span><textarea data-input="note" rows="2" placeholder="Anything the office should know about this punch">${esc(ui.note || '')}</textarea></label>
@@ -182,7 +192,7 @@
       const act = office && q.status === 'pending'
         ? `<span class="c-act"><button class="btn sm" data-action="decide" data-id="${q.id}" data-status="denied">Deny</button><button class="btn sm primary" data-action="decide" data-id="${q.id}" data-status="approved">Approve</button></span>`
         : `<span class="c-act">${office ? statusPill(q.status).replace('Waiting on the office', 'Pending') : statusPill(q.status)}</span>`;
-      return `<li class="row rrow"><span class="c-who">${office ? `<strong>${esc(T.emp(q.empId).name)}</strong>` : `<strong>${fmtDay(fromKey(q.day))}</strong>`}<span class="muted">${office ? fmtDay(fromKey(q.day)) : ''}</span></span>
+      return `<li class="row rrow">${office ? `<span class="c-who has-av">${avatar(T.emp(q.empId))}<strong>${esc(T.emp(q.empId).name)}</strong><span class="muted">${fmtDay(fromKey(q.day))}</span></span>` : `<span class="c-who"><strong>${fmtDay(fromKey(q.day))}</strong></span>`}
         <span class="c-what"><span class="num">${describeReq(q, e)}</span><span class="muted note">“${esc(q.note)}”</span></span>${act}</li>`;
     }).join('');
   }
@@ -213,7 +223,7 @@
       const p = T.emp(e.empId), s = T.siteById(e.siteId), miss = T.isMissing(e, now);
       const outCell = e.out ? fmtTime(e.out.t) : miss ? '<span class="pill neg">No clock out</span>' : '<span class="muted">on the clock</span>';
       const worst = T.punchStatus(e.out, s) === 'off' ? e.out : e.in;
-      return `<li class="row prow"><a class="c-who" href="#/timesheets/${p.id}"><strong>${esc(p.name)}</strong><span class="muted">${p.role}</span></a>
+      return `<li class="row prow"><a class="c-who has-av" href="#/timesheets/${p.id}">${avatar(p)}<strong>${esc(p.name)}</strong><span class="muted">${p.role}</span></a>
         <span class="c-site">${esc(s ? s.name : 'Added by the office')}</span><span class="c-in num">${fmtTime(e.in.t)}</span><span class="c-out num">${outCell}</span>
         <span class="c-meta muted"><span class="num">${fmtTime(e.in.t)} – ${e.out ? fmtTime(e.out.t) : miss ? 'no clock out' : 'now'}</span> · ${esc(s ? s.name : 'Added by the office')}</span>
         <span class="c-hrs num">${miss ? '<span class="dash">–</span>' : fmtDec(T.hundredths(e, now))}</span><span class="c-loc">${locPill(worst, s)}</span></li>`;
@@ -228,7 +238,7 @@
     const usedSites = T.sites().filter((s) => entries.some((e) => e.siteId === s.id));
     const plotCard = site ? `<section class="card"><div class="card-head"><h2>Where they clocked</h2>
         <select data-change="plot-site" aria-label="Job site">${usedSites.map((s) => `<option value="${s.id}" ${s.id === siteId ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
-        <div class="plot-wrap">${plot(pts, T.radiusM(site))}</div>${plotLegend(pts.filter((p) => !p.off).length, pts.filter((p) => p.off).length)}
+        ${where(pts, site)}${plotLegend(pts.filter((p) => !p.off).length, pts.filter((p) => p.off).length)}
         <p class="fine">The shaded circle is the job site (${fmtDist(T.radiusM(site))} around it). Each dot is one clock in or out, placed where the phone was.</p></section>` : '';
     const reqCard = `<section class="card flush"><div class="card-head pad"><h2>Waiting on you</h2><a class="link" href="#/requests">View all</a></div>
         <ul class="rows compact">${pend.length ? reqRows(ctx, pend.slice(0, 3), true) : '<li class="empty">No requests are waiting.</li>'}</ul></section>`;
@@ -263,7 +273,7 @@
       body = `<div class="table-wrap"><table class="grid"><thead><tr><th>Name</th>${names.map((n, i) => `<th class="num">${n}<span class="muted"> ${fromKey(w.days[i]).getDate()}</span></th>`).join('')}<th class="num">Total</th><th class="num">Regular</th><th class="num">Overtime</th><th class="num">Flags</th></tr></thead>
         <tbody>${w.rows.map((r) => `<tr><th scope="row"><a href="#/timesheets/${r.emp.id}">${esc(r.emp.name)}</a></th>${r.byDay.map((v, i) => `<td class="num">${cell(v, r.worked[i])}</td>`).join('')}<td class="num strong">${fmtDec(r.total)}</td><td class="num">${fmtDec(r.reg)}</td><td class="num${r.ot ? ' strong' : ''}">${r.ot ? fmtDec(r.ot) : '<span class="dash">–</span>'}</td><td class="num">${r.flags ? `<span class="pill neg">${r.flags}</span>` : '<span class="dash">–</span>'}</td></tr>`).join('')}</tbody>
         <tfoot><tr><th scope="row">Total</th>${w.totals.byDay.map((v) => `<td class="num">${fmtDec(v)}</td>`).join('')}<td class="num strong">${fmtDec(w.totals.total)}</td><td class="num">${fmtDec(w.totals.reg)}</td><td class="num">${fmtDec(w.totals.ot)}</td><td class="num">${w.totals.flags}</td></tr></tfoot></table></div>
-        <ul class="rows only-phone">${w.rows.map((r) => `<li class="row"><a class="c-who" href="#/timesheets/${r.emp.id}"><strong>${esc(r.emp.name)}</strong><span class="muted num">Regular ${fmtDec(r.reg)} · Overtime ${fmtDec(r.ot)}${r.flags ? ` · ${r.flags} flag${r.flags === 1 ? '' : 's'}` : ''}</span></a><span class="c-hrs num strong">${fmtDec(r.total)}</span></li>`).join('')}
+        <ul class="rows only-phone">${w.rows.map((r) => `<li class="row"><a class="c-who has-av" href="#/timesheets/${r.emp.id}">${avatar(r.emp)}<strong>${esc(r.emp.name)}</strong><span class="muted num">Regular ${fmtDec(r.reg)} · Overtime ${fmtDec(r.ot)}${r.flags ? ` · ${r.flags} flag${r.flags === 1 ? '' : 's'}` : ''}</span></a><span class="c-hrs num strong">${fmtDec(r.total)}</span></li>`).join('')}
           <li class="row total"><span class="c-who"><strong>Total</strong><span class="muted num">Regular ${fmtDec(w.totals.reg)} · Overtime ${fmtDec(w.totals.ot)}</span></span><span class="c-hrs num strong">${fmtDec(w.totals.total)}</span></li></ul>`;
     } else {
       const k = w.days.includes(ui.tsDay) ? ui.tsDay : w.days.filter((d) => d <= dayKey(now)).slice(-1)[0] || w.days[0];
@@ -271,7 +281,7 @@
       body = `<div class="daytabs" role="tablist">${w.days.map((d, i) => `<button role="tab" aria-selected="${d === k}" data-action="ts-day" data-day="${d}">${names[i]} ${fromKey(d).getDate()}</button>`).join('')}</div>
         <ul class="rows"><li class="row prow head"><span class="c-who">Name</span><span class="c-site">Job site</span><span class="c-in num">In</span><span class="c-out num">Out</span><span class="c-hrs num">Hours</span><span class="c-loc">Location</span></li>
         ${es.map((e) => { const p = T.emp(e.empId), s = T.siteById(e.siteId), miss = T.isMissing(e, now); const worst = T.punchStatus(e.out, s) === 'off' ? e.out : e.in;
-          return `<li class="row prow"><a class="c-who" href="#/timesheets/${p.id}"><strong>${esc(p.name)}</strong><span class="muted">${e.note ? '“' + esc(e.note) + '”' : p.role}</span></a><span class="c-site">${esc(s ? s.name : 'Added by the office')}</span><span class="c-in num">${fmtTime(e.in.t)}</span><span class="c-out num">${e.out ? fmtTime(e.out.t) : miss ? '<span class="pill neg">No clock out</span>' : '<span class="muted">on the clock</span>'}</span>
+          return `<li class="row prow"><a class="c-who has-av" href="#/timesheets/${p.id}">${avatar(p)}<strong>${esc(p.name)}</strong><span class="muted">${e.note ? '“' + esc(e.note) + '”' : p.role}</span></a><span class="c-site">${esc(s ? s.name : 'Added by the office')}</span><span class="c-in num">${fmtTime(e.in.t)}</span><span class="c-out num">${e.out ? fmtTime(e.out.t) : miss ? '<span class="pill neg">No clock out</span>' : '<span class="muted">on the clock</span>'}</span>
             <span class="c-meta muted"><span class="num">${fmtTime(e.in.t)} – ${e.out ? fmtTime(e.out.t) : miss ? 'no clock out' : 'now'}</span> · ${esc(s ? s.name : 'Added by the office')}</span><span class="c-hrs num">${miss ? '<span class="dash">–</span>' : fmtDec(T.hundredths(e, now))}</span><span class="c-loc">${locPill(worst, s)}</span></li>`; }).join('') || '<li class="empty">No punches on this day.</li>'}</ul>`;
     }
     const open = ctx.pendingList.filter((q) => q.day >= w.days[0] && q.day <= w.days[6]).length;
@@ -294,7 +304,7 @@
         ${e.note ? `<p class="note"><span class="lbl">Note</span> “${esc(e.note)}”</p>` : ''}
         ${e.edited ? `<p class="note"><span class="lbl">Adjusted</span> ${e.edited.was.in && e.edited.was.in !== e.in.t ? `In was ${fmtTime(e.edited.was.in)}. ` : ''}${e.edited.was.out && e.out && e.edited.was.out !== e.out.t ? `Out was ${fmtTime(e.edited.was.out)}. ` : ''}${!e.edited.was.out && e.out ? 'No clock out was recorded. ' : ''}Approved request: “${esc(e.edited.why)}”</p>` : ''}</li>`;
     }).join('');
-    return `<header class="title-row"><div><p class="crumb"><a href="#/timesheets">Timesheets</a> /</p><h1>${esc(p.name)}</h1><p class="sub">${p.role} · <span class="num">${fmtDec(r.total)}</span> paid hours · <span class="num">${fmtDec(r.reg)}</span> regular · <span class="num">${fmtDec(r.ot)}</span> overtime</p></div>
+    return `<header class="title-row"><div><p class="crumb"><a href="#/timesheets">Timesheets</a> /</p><h1 class="with-av">${avatar(p)}${esc(p.name)}</h1><p class="sub">${p.role} · <span class="num">${fmtDec(r.total)}</span> paid hours · <span class="num">${fmtDec(r.reg)}</span> regular · <span class="num">${fmtDec(r.ot)}</span> overtime</p></div>
         <div class="title-actions">${weekNav(ui)}</div></header>
       <div class="board"><ul class="day-list">${cards || '<li class="empty card">No punches in this pay week.</li>'}</ul>
         <section class="card"><div class="card-head"><h2>This pay week</h2></div>
