@@ -25,7 +25,8 @@
   // Leaflet draws the job-site circles and the punch pins. The dark street map under them comes from OpenFreeMap
   // (free, no key) through MapLibre, loaded only when a map is on screen. With no signal the circles and pins still draw.
   const maps = [];
-  const GL_STYLE = new URL('map-style.json?v=5', document.baseURI).href; // our own dark style over OpenFreeMap's free vector tiles
+  const DEBUG = /[?&]debug=1/.test(location.search);
+  const GL_STYLE = new URL('map-style.json?v=6', document.baseURI).href; // our own dark style over OpenFreeMap's free vector tiles
   let glReady = null;
   function loadGL() {
     if (glReady) return glReady;
@@ -68,7 +69,16 @@
         L.marker([p.lat, p.lng], { keyboard: false, icon: L.divIcon({ className: 'pin-wrap', iconSize: [30, 30], iconAnchor: [15, 15], html: `<span class="pin${p.off ? ' is-off' : ''}" style="--h:${Number(p.h)}">${esc(p.ini)}</span>` }) }).bindTooltip(p.label).addTo(map);
       });
       maps.push(map);
-      loadGL().then(() => { if (maps.includes(map) && L.maplibreGL) L.maplibreGL({ style: GL_STYLE }).addTo(map); }).catch(() => {});
+      loadGL().then(() => {
+        if (!maps.includes(map) || !L.maplibreGL) return;
+        const gl = L.maplibreGL({ style: GL_STYLE }).addTo(map);
+        if (DEBUG) { // open the app with ?debug=1 to see map problems on screen
+          const m = gl.getMaplibreMap(), log = [];
+          const say = (t) => { log.push(t); toastEl.textContent = log.slice(-4).join(' | '); toastEl.classList.add('is-on'); };
+          m.on('error', (e) => say('map error: ' + ((e.error && e.error.message) || e.type)));
+          m.on('idle', () => say(`idle z${m.getZoom().toFixed(1)} @${m.getCenter().lat.toFixed(3)},${m.getCenter().lng.toFixed(3)} tiles ${m.areTilesLoaded()} features ${m.queryRenderedFeatures().length}`));
+        }
+      }).catch((err) => { if (DEBUG) toast('map library failed: ' + err); });
     });
   }
 
