@@ -160,7 +160,7 @@ a.c-who:hover strong { text-decoration: underline; text-underline-offset: 3px; }
    canvas at 1440 = 1440 − 236 sidebar − 2 × 40 gutter = 1124 = 764 main + 20 gap + 340 rail */
 .board { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--gap); align-items: start; }
 .main-col, .rail { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); min-width: 0; }
-.chart-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--gap); margin-bottom: var(--gap); }
+.chart-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--gap); margin-bottom: var(--gap); align-items: start; }
 .kpis { display: grid; grid-template-columns: repeat(4, 1fr); padding: 0; margin-bottom: var(--gap); }
 .kpis > div { padding: 18px var(--pad); border-left: 1px solid var(--rule); }
 .kpis > div:first-child { border-left: 0; }
@@ -183,10 +183,10 @@ a.c-who:hover strong { text-decoration: underline; text-underline-offset: 3px; }
 .map.tall { height: 420px; }
 .map.leaflet-container { font: inherit; font-size: 12px; }
 .map-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px 20px; flex-wrap: wrap; padding: 14px var(--pad) 16px; }
-.map .leaflet-control-attribution { background: rgba(0, 0, 0, .72); color: var(--faint); font-size: 10px; padding: 2px 8px; border-radius: 8px 0 0 0; }
+.map .leaflet-control-attribution { background: rgba(0, 0, 0, .72); color: var(--faint); font-size: 11px; padding: 2px 8px; border-radius: 8px 0 0 0; }
 .map .leaflet-control-attribution a { color: var(--muted); }
 .map .leaflet-bar { border: 1px solid var(--grid); border-radius: 10px; overflow: hidden; }
-.map .leaflet-bar a { background: var(--surface); color: var(--text); border-bottom-color: var(--grid); }
+.map .leaflet-bar a { background: var(--surface); color: var(--text); border-bottom-color: var(--grid); font: 600 18px/30px var(--font); }
 .map .leaflet-bar a:hover { background: var(--raised); }
 .map .leaflet-tooltip { background: #000000; color: var(--text); border: 1px solid var(--grid); border-radius: 8px; padding: 6px 10px; box-shadow: none; }
 .map .leaflet-tooltip::before { display: none; }

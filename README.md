@@ -31,8 +31,6 @@ It installs to the home screen (Add to Home Screen) and opens without signal.
 
 There is no server yet. The 20-person crew and their punches are generated in the browser from the calendar, so the demo always has current data. Anything you do yourself (your own punches, requests, approvals, settings, added sites) is saved in that browser only, in `localStorage`. "Reset this device's demo data" in Settings clears it.
 
-The sample job sites are placed around the first location the device clocks in from, so a real punch reads as on site wherever you try it.
-
 ## What is not built yet
 
 - Accounts and sign-in (the demo lets you pick who you are).
@@ -52,6 +50,8 @@ sw.js                   offline cache
 manifest.webmanifest    install metadata
 fonts/                  DM Sans (SIL Open Font License, see fonts/OFL.txt)
 vendor/leaflet/         Leaflet map library (BSD 2-Clause, see vendor/leaflet/LICENSE)
+vendor/maplibre/        MapLibre GL and its Leaflet plugin (BSD 3-Clause and ISC, licenses alongside)
+map-style.json          dark map style
 icons/                  app icons
 ```
 
@@ -63,7 +63,17 @@ python3 -m http.server 8000
 
 ## Maps
 
-Maps use Leaflet with street tiles from OpenStreetMap, which is fine for a demo. A product with paying customers needs a tile provider with a commercial plan (MapTiler, Stadia, Mapbox). When tiles cannot load, the site circle and punches still draw on a plain background.
+Leaflet draws the job-site circles and punch pins. The dark street map under them is our own style (`map-style.json`) over [OpenFreeMap](https://openfreemap.org) vector tiles, rendered with MapLibre GL. OpenFreeMap is free, needs no API key and allows commercial use; it has no uptime guarantee, so a paid product may later want a provider with one, or its own tile server. MapLibre is loaded only when a map is on screen. With no signal, or on a device without WebGL, the circles and pins still draw on a plain background.
+
+Open the app with `?debug=1` to see map errors on screen.
+
+## Demo data
+
+The sample job sites are around Canyon Lake, Texas (Startzville, Sattler, Fischer, Spring Branch, and a shop in New Braunfels). The job names and the crew are made up. If you clock in from more than about 25 miles away, the app adds a "Demo site near you" so your punch reads sensibly.
+
+## Releasing
+
+GitHub Pages lets browsers cache files for about ten minutes. Bump the `?v=` number on the CSS and JS links in `index.html` (and on `map-style.json` in `js/app.js`) with each release so a new build shows up right away.
 
 ## Notes on location and privacy
 

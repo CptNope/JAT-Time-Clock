@@ -26,7 +26,7 @@
   // (free, no key) through MapLibre, loaded only when a map is on screen. With no signal the circles and pins still draw.
   const maps = [];
   const DEBUG = /[?&]debug=1/.test(location.search);
-  const GL_STYLE = new URL('map-style.json?v=6', document.baseURI).href; // our own dark style over OpenFreeMap's free vector tiles
+  const GL_STYLE = new URL('map-style.json?v=7', document.baseURI).href; // our own dark style over OpenFreeMap's free vector tiles
   let glReady = null;
   function loadGL() {
     if (glReady) return glReady;
