@@ -26,7 +26,7 @@
   // (free, no key) through MapLibre, loaded only when a map is on screen. With no signal the circles and pins still draw.
   const maps = [];
   const DEBUG = /[?&]debug=1/.test(location.search);
-  const GL_STYLE = new URL('map-style.json?v=7', document.baseURI).href; // our own dark style over OpenFreeMap's free vector tiles
+  const GL_STYLE = new URL('map-style.json?v=8', document.baseURI).href; // our own dark style over OpenFreeMap's free vector tiles
   let glReady = null;
   function loadGL() {
     if (glReady) return glReady;
@@ -136,15 +136,15 @@
     });
   }
   function geoMessage(err) {
-    if (err.code === 1) return { title: 'Location is turned off for this app', body: 'Clocking in and out requires your location. Allow location for this site in your phone or browser settings, then try again.' };
+    if (err.code === 1) return { title: 'Location is turned off for this app', body: 'Clocking in and out needs your location. Open your phone settings, allow location for this app, then press the button again.' };
     if (err.code === 0) return { title: "This device can't share a location", body: 'Clocking in needs a phone or browser with location. Send the office a note and they can add your time.' };
-    return { title: "Couldn't get your location", body: 'Move somewhere with better signal or a clearer view of the sky, then try again.' };
+    return { title: "Couldn't get your location", body: 'Step outside or away from metal walls, wait a few seconds, then press the button again.' };
   }
   async function withFix(fn) {
     ui.punching = true; ui.geoError = null; render();
     let pos;
-    try { pos = await getFix(); } catch (err) { ui.punching = false; ui.geoError = geoMessage(err); render(); return; }
-    ui.punching = false;
+    try { pos = await getFix(); } catch (err) { ui.punching = false; ui.geoTries = (ui.geoTries || 0) + 1; ui.geoError = geoMessage(err); render(); return; }
+    ui.punching = false; ui.geoTries = 0;
     const here = { lat: pos.coords.latitude, lng: pos.coords.longitude }, acc = Math.max(1, Math.round(pos.coords.accuracy || 1));
     fn(here, acc);
     if (!T.save()) toast('Could not save on this device. Storage may be full or blocked.');
@@ -183,19 +183,19 @@
     });
   }
 
-  function newRequest(day, entryId) {
-    const today = dayKey(Date.now());
+  function newRequest(day, entryId, preset) {
+    const today = dayKey(Date.now()); preset = preset || {};
     openDialog(`<h2>Request a change</h2>
       <p class="muted">The office sees this next to your timesheet and approves or denies it. Leave a time blank if it is already right.</p>
       <label class="field"><span class="lbl">Day</span><input type="date" name="day" value="${esc(day || today)}" max="${today}" required></label>
-      <div class="two"><label class="field"><span class="lbl">Correct clock-in time</span><input type="time" name="tin"></label>
-      <label class="field"><span class="lbl">Correct clock-out time</span><input type="time" name="tout"></label></div>
-      <label class="field"><span class="lbl">What happened</span><textarea name="note" rows="3" required maxlength="400" placeholder="For example: forgot to clock out, left at 3:30"></textarea></label>
+      <div class="two"><label class="field"><span class="lbl">Correct clock-in time</span><input type="time" name="tin" value="${esc(preset.tin || '')}"></label>
+      <label class="field"><span class="lbl">Correct clock-out time</span><input type="time" name="tout" value="${esc(preset.tout || '')}"></label></div>
+      <label class="field"><span class="lbl">What happened</span><textarea name="note" rows="3" required maxlength="400" placeholder="For example: forgot to clock out, left at 3:30">${esc(preset.note || '')}</textarea></label>
       <div class="dlg-actions"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="ok">Send to the office</button></div>`,
     (d) => {
       const base = fromKey(d.day), ts = (v) => (v ? T.at(base, Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 5))) : null);
       state.requests.push({ id: 'u' + Date.now(), empId: state.me, day: d.day, entryId: entryId || null, propIn: ts(d.tin), propOut: ts(d.tout), note: d.note.trim(), createdAt: Date.now() });
-      T.save(); ui.geoError = null; toast('Sent to the office'); render();
+      T.save(); ui.geoError = null; ui.geoTries = 0; toast('Sent to the office'); render();
     });
   }
 
@@ -237,6 +237,8 @@
     punch: () => { punch(); return false; },
     'new-request': (el) => { newRequest(el.dataset.day, el.dataset.entry); return false; },
     'add-site': () => { addSite(); return false; },
+    'pick-site': () => { ui.pickSite = true; },
+    'geo-note': () => { const now = Date.now(), open = openEntry(now); newRequest(dayKey(now), open ? open.id : null, { [open ? 'tout' : 'tin']: T.hhmm(now), note: 'My phone could not get a location. ' }); return false; },
     week: (el) => { const k = dayKey(addDays(fromKey(ui.week), 7 * Number(el.dataset.step))); if (k <= thisWeek()) ui.week = k; },
     day: (el) => { const k = dayKey(addDays(fromKey(ui.day), Number(el.dataset.step))); if (k <= dayKey(Date.now())) ui.day = k; ui.todayTab = 'all'; },
     'today-tab': (el) => { ui.todayTab = el.dataset.tab; },
@@ -276,6 +278,9 @@
 
   // running time on the clock, without redrawing the screen
   setInterval(() => { const now = Date.now(); document.querySelectorAll('[data-since]').forEach((el) => { el.textContent = T.fmtHM((now - Number(el.dataset.since)) / T.MIN); }); document.querySelectorAll('[data-clock]').forEach((el) => { el.textContent = fmtTime(now); }); document.querySelectorAll('[data-ring]').forEach((el) => { const C = 2 * Math.PI * 96; el.setAttribute('stroke-dashoffset', (C * (1 - Math.min(1, (now - Number(el.dataset.ring)) / 28800000))).toFixed(1)); }); }, 10000);
+
+  // if something unexpected breaks, say so plainly instead of leaving a frozen screen
+  window.addEventListener('error', () => toast('Something went wrong. Your saved punches are safe. Close and reopen the app.'));
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   route();

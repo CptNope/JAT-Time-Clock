@@ -101,6 +101,12 @@ textarea { resize: vertical; line-height: 20px; }
 .card > .empty { padding: 4px 0; }
 .alert { padding: 14px 16px; background: var(--pill-neg-bg); border-radius: 14px; color: var(--pill-neg-ink); display: grid; gap: 8px; justify-items: start; }
 .title-row + .alert { margin-bottom: 16px; }
+.alert.warn { background: var(--pill-warn-bg); color: var(--pill-warn-ink); }
+.checklist { margin-bottom: var(--gap); }
+.checklist ul { display: grid; }
+.checklist li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--rule); }
+.checklist li:first-child { border-top: 0; padding-top: 0; }
+.checklist li > span:nth-child(2) { flex: 1; min-width: 0; }
 
 .pill { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 11px; font-size: 12px; font-weight: 500; white-space: nowrap; flex: none; font-variant-numeric: tabular-nums; }
 .pill.neg { background: var(--pill-neg-bg); color: var(--pill-neg-ink); }

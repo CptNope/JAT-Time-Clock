@@ -206,14 +206,14 @@
 
   // ---------- pay maths (all totals are sums of the hundredths shown on screen) ----------
   function paidMinutes(e, now) {
-    const today = dayKey(now);
-    if (!e.out && e.day < today && e.sample) return 0; // no clock out on a past day: nothing is paid until it is fixed
+    if (isMissing(e, now)) return 0; // no clock out: nothing is paid until it is fixed
     const end = e.out ? e.out.t : now;
     const raw = Math.max(0, Math.floor((end - e.in.t) / MIN));
     return raw >= state.settings.lunchAfterH * 60 ? raw - state.settings.lunchMin : raw;
   }
   const hundredths = (e, now) => Math.round((paidMinutes(e, now) / 60) * 100);
-  const isOpen = (e, now) => !e.out && (e.day === dayKey(now) || !e.sample);
+  const OPEN_LIMIT = 16 * 60 * MIN; // a real shift still open after 16 hours is treated as a forgotten clock-out
+  const isOpen = (e, now) => !e.out && (e.sample ? e.day === dayKey(now) : now - e.in.t < OPEN_LIMIT);
   const isMissing = (e, now) => !e.out && !isOpen(e, now);
 
   function punchStatus(p, site) { // 'on' | 'off' | 'none'
@@ -250,9 +250,11 @@
   Object.assign(TC, {
     PEOPLE, MIN, esc, rng, dayKey, fromKey, addDays, at, weekStartOf, isWorkday,
     fmtTime, fmtDay, fmtShort, fmtHM, fmtDec, fmtDist, hhmm,
-    offsetMetres, moveBy, load, save, reset, get state() { return state; },
+    offsetMetres, moveBy, load, save, reset,
     sites, siteById, radiusM, siteLatLng, nearestSite,
     entriesInRange, requestsInRange, recentRequests, paidMinutes, hundredths, isOpen, isMissing, punchStatus, entryFlags, weekSummary,
     emp: (id) => PEOPLE.find((p) => p.id === id),
   });
+  // a live getter: load() and reset() replace the state object, and every reader must see the current one
+  Object.defineProperty(TC, 'state', { get: () => state });
 })();

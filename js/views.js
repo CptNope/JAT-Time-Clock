@@ -129,7 +129,11 @@
     const weekTotal = byDay.reduce((s, v) => s + v, 0);
     const C = 2 * Math.PI * 96, pct = open ? Math.min(1, (now - open.in.t) / (8 * 3600000)) : 0;
     const geo = ui.geoError ? `<div class="alert" role="alert"><strong>${esc(ui.geoError.title)}</strong><p>${esc(ui.geoError.body)}</p>
-        <button class="btn" data-action="new-request" data-day="${today}">Send a note to the office instead</button></div>` : '';
+        ${ui.geoTries >= 2 ? `<p>Still not working? Keep working. Send the office the time and they will add it.</p><button class="btn" data-action="geo-note">Send the office my time instead</button>` : ''}</div>` : '';
+    const missed = week.filter((e) => T.isMissing(e, now)).slice(-1)[0];
+    const long = open && now - open.in.t > 10 * 3600000;
+    const nudge = missed ? `<div class="alert" role="alert"><strong>You did not clock out on ${fmtDay(fromKey(missed.day))}</strong><p>That shift is not counted until the office knows when you left.</p><button class="btn" data-action="new-request" data-day="${missed.day}" data-entry="${missed.id}">Tell the office when I left</button></div>`
+      : long ? `<div class="alert warn" role="status"><strong>Still working?</strong><p>You have been on the clock for ${fmtHM((now - open.in.t) / T.MIN)}. If you forgot to clock out, clock out now and send the office your real end time.</p><button class="btn" data-action="new-request" data-day="${open.day}" data-entry="${open.id}">Send my real end time</button></div>` : '';
     // the ring fills over an 8-hour day while on the clock
     const ring = `<div class="ring${open ? ' is-on' : ''}">
         <svg viewBox="0 0 220 220" aria-hidden="true"><circle class="ring-track" cx="110" cy="110" r="96"/><circle class="ring-fill" cx="110" cy="110" r="96" transform="rotate(-90 110 110)" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - pct)).toFixed(1)}" ${open ? `data-ring="${open.in.t}"` : ''}/></svg>
@@ -139,8 +143,10 @@
     const under = open
       ? `<p class="where-line">${esc(site ? site.name : '')}</p><p class="where-line">${locPill(open.in, site)}</p>`
       : `<p class="where-line muted"><span class="num">${fmtDec(weekTotal)}</span> paid hours this pay week${last && last.out ? ` · last out ${fmtTime(last.out.t)}` : ''}</p>`;
-    const siteField = open ? '' : `<label class="field"><span class="lbl">Job site</span><select data-change="site-choice">
-        <option value="">Nearest to me</option>${T.sites().map((s) => `<option value="${s.id}" ${ui.siteChoice === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>`;
+    // the nearest job site is picked automatically; the list only appears when someone asks for it
+    const siteField = open ? '' : ui.pickSite || ui.siteChoice ? `<label class="field"><span class="lbl">Job site</span><select data-change="site-choice">
+        <option value="">Nearest to me</option>${T.sites().map((s) => `<option value="${s.id}" ${ui.siteChoice === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>`
+      : '<p class="where-line"><button class="link" data-action="pick-site">Not at the nearest job site? Choose one</button></p>';
     let lastCard = '';
     const shown = open || last;
     if (shown) {
@@ -151,7 +157,7 @@
     }
     return `<header class="title-row"><div><h1 class="with-av">${avatar(me)}Clock</h1><p class="sub">${esc(me.name)} · ${fmtDay(now, true)}</p></div></header>
       <div class="crew-grid">
-        <section class="card clock-card" aria-live="polite">${ring}${under}${siteField}
+        <section class="card clock-card" aria-live="polite">${nudge}${ring}${under}${siteField}
           <label class="field"><span class="lbl">Note for the office (optional)</span><textarea data-input="note" rows="2" placeholder="Anything the office should know about this punch">${esc(ui.note || '')}</textarea></label>
           ${geo}
           <button class="btn primary xl" data-action="punch" ${ui.punching ? 'disabled' : ''}>${ui.punching ? 'Getting your location…' : open ? 'Clock out' : 'Clock in'}</button>
@@ -291,6 +297,20 @@
         <section class="card"><div class="card-head"><h2>Paid hours by day</h2><span class="muted num">${fmtDec(w.totals.total)} h</span></div>${bars(w.totals.byDay, names, w.days.indexOf(today), `Crew paid hours by day, ${fmtDec(w.totals.total)} in total`)}</section>
         <section class="card"><div class="card-head"><h2>Overtime</h2><span class="muted num">${fmtDec(w.totals.ot)} h over ${state.settings.otAfter}</span></div>
           ${ot.length ? `<ul class="barlist">${ot.map((r) => `<li><a class="who" href="#/timesheets/${r.emp.id}">${avatar(r.emp)}<span>${esc(r.emp.name)}</span></a><span class="track"><i style="width:${((r.ot / otMax) * 100).toFixed(1)}%"></i></span><span class="num">${fmtDec(r.ot)}</span></li>`).join('')}</ul>` : '<p class="empty">Nobody is over ' + state.settings.otAfter + ' hours in this pay week.</p>'}</section></div>`;
+    // what stands between this week and payroll, each with the place to fix it
+    const missing = w.entries.filter((e) => T.isMissing(e, now));
+    const offsite = w.entries.filter((e) => T.entryFlags(e, now).some((f) => f.includes('off site')));
+    const unverified = w.entries.filter((e) => T.entryFlags(e, now).includes('Time not GPS-verified'));
+    const openReqs = ctx.pendingList.filter((q) => q.day >= w.days[0] && q.day <= w.days[6]);
+    const who = (list) => Array.from(new Set(list.map((e) => e.empId))).slice(0, 4).map((id) => `<a class="link" href="#/timesheets/${id}">${esc(T.emp(id).name)}</a>`).join(', ') + (new Set(list.map((e) => e.empId)).size > 4 ? ' and others' : '');
+    const todo = [
+      openReqs.length ? `<li><span class="pill warn">${openReqs.length}</span><span>change request${openReqs.length === 1 ? '' : 's'} waiting for your answer</span><a class="btn sm primary" href="#/requests">Review</a></li>` : '',
+      missing.length ? `<li><span class="pill neg">${missing.length}</span><span>shift${missing.length === 1 ? '' : 's'} with no clock out, paid nothing until fixed: ${who(missing)}</span></li>` : '',
+      offsite.length ? `<li><span class="pill neg">${offsite.length}</span><span>shift${offsite.length === 1 ? '' : 's'} with a punch away from the job site: ${who(offsite)}</span></li>` : '',
+      unverified.length ? `<li><span class="pill neutral">${unverified.length}</span><span>time${unverified.length === 1 ? '' : 's'} added by request, with no location: ${who(unverified)}</span></li>` : '',
+    ].filter(Boolean);
+    const checklist = `<section class="card checklist"><div class="card-head"><h2>Before you run payroll</h2>${todo.length ? '' : '<span class="pill pos">Ready</span>'}</div>
+        ${todo.length ? `<ul>${todo.join('')}</ul>` : '<p class="muted">Nothing to fix in this pay week. Export when you are ready.</p>'}</section>`;
     let body;
     if (!daily) {
       body = `<div class="table-wrap"><table class="grid"><thead><tr><th>Name</th>${names.map((n, i) => `<th class="num">${n}<span class="muted"> ${fromKey(w.days[i]).getDate()}</span></th>`).join('')}<th class="num">Total</th><th class="num">Regular</th><th class="num">Overtime</th><th class="num">Flags</th></tr></thead>
@@ -308,6 +328,7 @@
     return `<header class="title-row"><div><h1>Timesheets</h1><p class="sub"><span class="num">${fmtDec(w.totals.total)}</span> paid hours · <span class="num">${fmtDec(w.totals.ot)}</span> overtime (over ${state.settings.otAfter} h) · ${w.totals.flags} flag${w.totals.flags === 1 ? '' : 's'}${open ? ` · ${open} open request${open === 1 ? '' : 's'} in this week` : ''}</p></div>
         <div class="title-actions">${weekNav(ui)}<div class="seg" role="group" aria-label="View"><button data-action="ts-view" data-view="weekly" aria-pressed="${!daily}">Weekly</button><button data-action="ts-view" data-view="daily" aria-pressed="${daily}">Daily</button></div>
         <button class="btn" data-action="export">Export CSV</button></div></header>
+      ${checklist}
       ${charts}
       <section class="card flush">${body}</section>`;
   };
