@@ -50,7 +50,7 @@ sw.js                   offline cache
 manifest.webmanifest    install metadata
 fonts/                  DM Sans (SIL Open Font License, see fonts/OFL.txt)
 vendor/leaflet/         Leaflet map library (BSD 2-Clause, see vendor/leaflet/LICENSE)
-vendor/maplibre/        MapLibre GL and its Leaflet plugin (BSD 3-Clause and ISC, licenses alongside)
+vendor/maplibre/        MapLibre GL and its Leaflet plugin (license files alongside)
 map-style.json          dark map style
 icons/                  app icons
 ```
