@@ -354,9 +354,9 @@
     return `<header class="title-row"><div><h1>Job sites</h1><p class="sub">${all.length} sites. A punch counts as on site within the site's radius.</p></div>
         <button class="btn primary" data-action="add-site" ${ui.punching ? 'disabled' : ''}>${ui.punching ? 'Getting your location…' : 'Add a site where I am'}</button></header>
       ${ui.geoError ? `<div class="alert" role="alert"><strong>${esc(ui.geoError.title)}</strong><p>${esc(ui.geoError.body)}</p></div>` : ''}
-      <div class="board">
+      <div class="board sites-board">
         <section class="card flush map-card">${mapBlock({ mode: 'all', cls: 'tall', sites: all, pts: punchPoints(week), aria: 'Map of all job sites' })}</section>
-        <section class="card flush"><ul class="rows"><li class="row srow head"><span>Site</span><span class="num">Radius</span><span class="num">Punches this week</span></li>
+        <section class="card flush"><ul class="rows"><li class="row srow head"><span>Site</span><span class="num">Radius</span><span class="num">This week</span></li>
           ${all.map((s) => { const n = week.filter((e) => e.siteId === s.id).reduce((c, e) => c + 1 + (e.out ? 1 : 0), 0);
             return `<li class="row srow"><span class="c-who"><strong>${esc(s.name)}</strong><span class="muted num">${s.lat.toFixed(4)}, ${s.lng.toFixed(4)}</span></span><span class="num">${fmtDist(T.radiusM(s))}</span><span class="num">${n}</span></li>`; }).join('')}</ul></section>
       </div>`;

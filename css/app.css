@@ -146,7 +146,8 @@ a.c-who:hover strong { text-decoration: underline; text-underline-offset: 3px; }
 .c-act { display: inline-flex; gap: 8px; align-items: center; }
 .rows.compact .rrow { grid-template-columns: minmax(0, 1fr) auto; row-gap: 8px; }
 .rows.compact .rrow .c-what { grid-column: 1 / -1; grid-row: 2; }
-.srow { grid-template-columns: minmax(0, 1fr) 70px 130px; }
+.srow { grid-template-columns: minmax(0, 1fr) 64px 84px; }
+.board.sites-board { grid-template-columns: minmax(0, 1fr) 420px; }
 .only-phone { display: none; }
 
 /* ---------- tabs ---------- */
@@ -177,12 +178,11 @@ a.c-who:hover strong { text-decoration: underline; text-underline-offset: 3px; }
 .kv + .fine { margin-top: 12px; }
 
 /* ---------- maps ---------- */
-.map { height: 300px; background: #0c0c0c; z-index: 0; }
+.map { height: 300px; background: #0b0c0e; z-index: 0; }
 .card:not(.flush) > .map { border-radius: 14px; overflow: hidden; }
 .map.tall { height: 420px; }
 .map.leaflet-container { font: inherit; font-size: 12px; }
 .map-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px 20px; flex-wrap: wrap; padding: 14px var(--pad) 16px; }
-.map .maplibregl-canvas { filter: brightness(2.1) contrast(1.05); }
 .map .leaflet-control-attribution { background: rgba(0, 0, 0, .72); color: var(--faint); font-size: 10px; padding: 2px 8px; border-radius: 8px 0 0 0; }
 .map .leaflet-control-attribution a { color: var(--muted); }
 .map .leaflet-bar { border: 1px solid var(--grid); border-radius: 10px; overflow: hidden; }
@@ -296,7 +296,7 @@ dialog h2 { font-size: 18px; }
   .scope { margin-top: 0; }
   .nav-item { height: 46px; font-size: 16px; }
   .canvas { padding: 24px 24px 72px; }
-  .board { grid-template-columns: minmax(0, 1fr); }
+  .board, .board.sites-board { grid-template-columns: minmax(0, 1fr); }
   .rail { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   .set-row { grid-template-columns: minmax(0, 1fr); }
   .summary-link { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 16px; padding: 14px 18px; background: var(--accent-soft); color: var(--accent-ink); border-radius: 14px; font-weight: 500; }
