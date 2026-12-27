@@ -25,7 +25,7 @@
   // Leaflet draws the job-site circles and the punch pins. The dark street map under them comes from OpenFreeMap
   // (free, no key) through MapLibre, loaded only when a map is on screen. With no signal the circles and pins still draw.
   const maps = [];
-  const GL_STYLE = new URL('map-style.json', document.baseURI).href; // our own dark style over OpenFreeMap's free vector tiles
+  const GL_STYLE = new URL('map-style.json?v=5', document.baseURI).href; // our own dark style over OpenFreeMap's free vector tiles
   let glReady = null;
   function loadGL() {
     if (glReady) return glReady;
